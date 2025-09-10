@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Sơ đồ tư duy — Vật lý</title>
+
+  <!-- D3.js -->
+  <script src="https://d3js.org/d3.v7.min.js"></script>
+
+  <style>
+    :root{
+      --bg: #f7f9fb;
+      --card: #ffffff;
+      --accent: #ff6f61;
+      --text: #222;
+      --muted: #666;
+    }
+    html,body{height:100%; margin:0; font-family: "Segoe UI", Roboto, Arial, sans-serif; background:var(--bg); color:var(--text);}
+    header{display:flex;align-items:center;gap:12px;padding:16px;background:linear-gradient(90deg,#ffffffcc, #f1f6ffcc);box-shadow:0 2px 6px rgba(0,0,0,0.06);}
+    header h1{margin:0;font-size:18px;}
+    main{display:flex;flex-direction:column;height:calc(100vh - 72px);padding:12px;gap:12px;}
+    .toolbar{display:flex;gap:8px;align-items:center;}
+    .btn{background:#1e90ff;color:#fff;border:none;padding:8px 12px;border-radius:8px;cursor:pointer;font-size:14px;}
+    .btn.secondary{background:#6c757d;}
+    .canvas-wrap{flex:1; background:var(--card); border-radius:10px; box-shadow:0 6px 18px rgba(0,0,0,0.06); overflow:hidden; display:flex; flex-direction:column;}
+    #canvas { flex:1; width:100%; height:100%; }
+    .legend{padding:10px 14px;border-top:1px solid #eee;background:#fafafa;font-size:13px;color:var(--muted);}
+    /* node styles when exported from d3 */
+    .node circle { cursor: pointer; stroke: #333; stroke-width: 1.2px; }
+    .node text { font-size: 13px; pointer-events: none; }
+    .link { fill: none; stroke: #999; stroke-opacity:0.9; stroke-width: 1.8px; }
+    /* responsive tweaks */
+    @media (max-width:900px){
+      header h1{font-size:16px}
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <svg width="36" height="36" viewBox="0 0 24 24" aria-hidden>
+      <circle cx="12" cy="12" r="10" fill="#1e90ff" />
+      <text x="12" y="16" text-anchor="middle" font-size="10" fill="#fff" font-family="sans-serif">Vật</text>
+    </svg>
+    <h1>Sơ đồ tư duy — Vật lý (tương tác)</h1>
+    <div style="flex:1"></div>
+    <div style="font-size:13px;color:var(--muted)">Bỏ cột: <strong>Thành tựu tiêu biểu</strong></div>
+  </header>
+
+  <main>
+    <div class="toolbar">
+      <button class="btn" id="resetBtn">Reset vị trí</button>
+      <button class="btn secondary" id="downloadPngBtn">Tải ảnh PNG</button>
+      <div style="flex:1"></div>
+      <label style="font-size:13px;color:var(--muted)">Zoom: </label>
+      <input id="zoomRange" type="range" min="0.5" max="2" step="0.05" value="1" style="width:160px;margin-left:8px;">
+    </div>
+
+    <div class="canvas-wrap">
+      <svg id="canvas" viewBox="0 0 1200 700" preserveAspectRatio="xMidYMid meet"></svg>
+      <div class="legend">
+        Các nhánh: <strong>Cơ học</strong>, <strong>Nhiệt động lực học</strong>, <strong>Điện & Từ</strong>, <strong>Quang học</strong>, <strong>Âm học</strong>.
+      </div>
+    </div>
+  </main>
+
+<script>
+/* ---------- Dữ liệu (bỏ cột Thành tựu tiêu biểu) ---------- */
+const data = {
+  name: "Vật lý",
+  children: [
+    {
+      name: "Cơ học",
+      items: [
+        "Khái niệm: Nghiên cứu chuyển động của vật thể và lực tác dụng",
+        "Sức ảnh hưởng: Kỹ thuật, cơ khí, hàng không - vũ trụ, xây dựng cầu đường",
+        "Đại diện: Isaac Newton, Galileo Galilei"
+      ]
+    },
+    {
+      name: "Nhiệt động lực học",
+      items: [
+        "Khái niệm: Mối quan hệ giữa nhiệt, công và năng lượng",
+        "Sức ảnh hưởng: Động cơ hơi nước, động cơ đốt trong, máy lạnh, công nghiệp năng lượng",
+        "Đại diện: Sadi Carnot, James Joule, Rudolf Clausius"
+      ]
+    },
+    {
+      name: "Điện & Từ",
+      items: [
+        "Khái niệm: Hiện tượng điện, từ và mối quan hệ của chúng",
+        "Sức ảnh hưởng: Phát triển điện năng, động cơ điện, viễn thông, điện tử",
+        "Đại diện: Charles Coulomb, Michael Faraday, James Clerk Maxwell"
+      ]
+    },
+    {
+      name: "Quang học",
+      items: [
+        "Khái niệm: Bản chất ánh sáng và tương tác với vật chất",
+        "Sức ảnh hưởng: Kính thiên văn, kính hiển vi, camera, sợi quang, laser",
+        "Đại diện: Christiaan Huygens, Thomas Young, Augustin-Jean Fresnel"
+      ]
+    },
+    {
+      name: "Âm học",
+      items: [
+        "Khái niệm: Sóng âm — truyền dao động cơ học trong môi trường",
+        "Sức ảnh hưởng: Nhạc cụ, kỹ thuật âm thanh, siêu âm y tế, sonar",
+        "Đại diện: Pythagoras, Marin Mersenne, Ernst Chladni, Lord Rayleigh"
+      ]
+    }
+  ]
+};
+
+/* ---------- Thiết lập canvas ---------- */
+const svg = d3.select("#canvas");
+const width = 1200, height = 700;
+svg.attr("viewBox", [0,0,width,height]);
+
+// nhóm chính cho pan/zoom
+const rootGroup = svg.append("g").attr("class","rootGroup");
+
+// zoom behavior
+const zoom = d3.zoom()
+  .scaleExtent([0.4, 3])
+  .on("zoom", (event) => {
+    rootGroup.attr("transform", event.transform);
+    // sync range input
+    d3.select("#zoomRange").property("value", event.transform.k.toFixed(2));
+  });
+svg.call(zoom);
+
+// background rect to catch clicks
+rootGroup.append("rect")
+  .attr("x",-3000).attr("y",-3000).attr("width",6000).attr("height",6000)
+  .attr("fill","transparent");
+
+// center position for root
+const cx = width/2, cy = height/2;
+
+/* ---------- Build layout: radial-like horizontal tree ---------- */
+const center = {x: cx, y: cy};
+const nodeSpacingX = 260;
+const nodeSpacingY = 120;
+
+// create root node
+const root = {name: data.name, x:center.x, y:center.y, children:[]};
+const branches = data.children;
+const angleStep = Math.PI*2 / branches.length;
+const radius = 230;
+
+branches.forEach((b, i) => {
+  const angle = i * angleStep - Math.PI/2;
+  const bx = center.x + Math.cos(angle) * radius;
+  const by = center.y + Math.sin(angle) * radius;
+  const branchNode = {name: b.name, x: bx, y: by, items: b.items, angle, i};
+  root.children.push(branchNode);
+});
+
+/* ---------- Draw links ---------- */
+const linksGroup = rootGroup.append("g").attr("class","links");
+
+root.children.forEach(branch => {
+  const path = d3.path();
+  // curved link from center to branch
+  const midX = (branch.x + center.x) / 2;
+  const midY = (branch.y + center.y) / 2;
+  path.moveTo(center.x, center.y);
+  path.quadraticCurveTo(midX, midY, branch.x, branch.y);
+
+  linksGroup.append("path")
+    .attr("class","link")
+    .attr("d", path.toString());
+});
+
+/* ---------- Draw nodes ---------- */
+const nodesGroup = rootGroup.append("g").attr("class","nodes");
+
+// root node
+const rootNodeG = nodesGroup.append("g")
+  .attr("transform", `translate(${center.x},${center.y})`)
+  .attr("class","node root");
+
+rootNodeG.append("circle").attr("r",28).attr("fill","#ff6f61").attr("stroke","#b84232");
+rootNodeG.append("text").attr("text-anchor","middle").attr("dy","6px").attr("fill","#fff").style("font-weight","600").text(root.name);
+
+/* branch nodes */
+const branchG = nodesGroup.selectAll(".branch")
+  .data(root.children)
+  .enter()
+  .append("g")
+  .attr("class","node branch")
+  .attr("transform", d => `translate(${d.x},${d.y})`)
+  .style("cursor","pointer")
+  .on("click", toggleExpand);
+
+branchG.append("circle").attr("r",20).attr("fill", (d,i)=> ["#87CEFA","#98FB98","#FFD966","#C29BFF","#FFB6C1"][i % 5]).attr("stroke","#666");
+branchG.append("text").attr("dy","6px").attr("text-anchor","middle").text(d=>d.name);
+
+/* items groups (hidden by default) */
+const itemsGroup = nodesGroup.selectAll(".items")
+  .data(root.children)
+  .enter()
+  .append("g")
+  .attr("class","items")
+  .attr("transform", d => `translate(${d.x + (d.x > center.x ? 110 : -110)},${d.y - 40})`)
+  .style("opacity",0)
+  .style("pointer-events","none");
+
+itemsGroup.each(function(d, i){
+  const g = d3.select(this);
+  const boxW = 300;
+  const lines = d.items;
+  // background
+  g.append("rect")
+    .attr("x", d.x > center.x ? 0 : -boxW)
+    .attr("y", 0)
+    .attr("width", boxW)
+    .attr("height", 22 * lines.length + 12)
+    .attr("rx",8).attr("fill","#fff").attr("stroke","#e6e6e6").attr("filter", "none").attr("opacity",1).attr("class","item-bg");
+  // text lines
+  lines.forEach((txt, idx) => {
+    g.append("text")
+      .attr("x", d.x > center.x ? 12 : -boxW + 12)
+      .attr("y", 18 + idx*22)
+      .attr("font-size", 12)
+      .attr("fill", "#222")
+      .text(txt);
+  });
+});
+
+/* ---------- Interactions ---------- */
+function toggleExpand(event, d){
+  const sel = d3.select(this);
+  const items = itemsGroup.filter(x => x.i === d.i);
+  const isOpen = +items.style("opacity") === 1;
+  if(isOpen){
+    items.transition().duration(300).style("opacity",0).style("pointer-events","none");
+  } else {
+    items.transition().duration(300).style("opacity",1).style("pointer-events","auto");
+  }
+}
+
+// default zoom center
+svg.transition().duration(400).call(zoom.transform, d3.zoomIdentity.translate((width - width)/2, (height - height)/2).scale(1));
+
+// Reset button
+document.getElementById("resetBtn").addEventListener("click", () => {
+  svg.transition().duration(600).call(zoom.transform, d3.zoomIdentity.translate(0,0).scale(1));
+});
+
+// zoom range control
+document.getElementById("zoomRange").addEventListener("input", function(){
+  const k = +this.value;
+  svg.transition().duration(50).call(zoom.scaleTo, k);
+});
+
+/* ---------- Download PNG (simple export) ---------- */
+document.getElementById("downloadPngBtn").addEventListener("click", async () => {
+  // inline styles to svg, then convert to blob
+  const serializer = new XMLSerializer();
+  const clone = svg.node().cloneNode(true);
+  // convert to string
+  const s = new XMLSerializer().serializeToString(clone);
+  const blob = new Blob([s], {type: "image/svg+xml;charset=utf-8"});
+  const url = URL.createObjectURL(blob);
+
+  // create an image and draw to canvas
+  const img = new Image();
+  img.onload = () => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 2000; // high-res
+    canvas.height = Math.round(2000 * (700/1200));
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0,0,canvas.width,canvas.height);
+    // draw
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    URL.revokeObjectURL(url);
+    canvas.toBlob((blob) => {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "mindmap_vatly.png";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    }, "image/png");
+  };
+  img.onerror = () => alert("Không thể xuất ảnh. Hãy thử dùng trình duyệt khác hoặc chụp màn hình.");
+  img.src = url;
+});
+
+/* ---------- Make it draggable (pan by drag on background) ---------- */
+// already supported by d3.zoom (drag + wheel)
+
+</script>
+</body>
+</html>
+</root
